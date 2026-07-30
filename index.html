@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<title>人生管理系统</title>
+<!-- PWA / iOS 主屏幕 App 配置 -->
+<meta name="theme-color" content="#ffc846">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="人生管理">
+<meta name="description" content="每日计划·记账·学习·家务·减脂，一体化自我管理工作台">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --green:#6b9b6b; --green2:#8bae86; --green3:#b8d4b0; --green4:#e8f3e4;
+    --leaf:#5a8a5a; --pink:#ff375f; --purple:#af52de; --cyan:#5ac8fa; --indigo:#5856d6; --orange:#ff9500;
+    --bg:#f4f7f4; --panel:#ffffff; --text:#2f4f2f; --text2:#5a7a5a; --text3:#8fa88f;
+    --border:#d8e6d4; --shadow:0 6px 20px rgba(47,79,47,.08); --shadow-lg:0 14px 44px rgba(47,79,47,.14);
+    --radius:22px; --radius-sm:14px;
+    --sidebarW:200px; --sidebarWM:78px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+  html,body{height:100%;overflow:hidden}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;background:var(--green2);color:var(--text);font-size:15px;line-height:1.55}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  input,select,textarea{font-family:inherit;font-size:15px;color:var(--text);outline:none}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-thumb{background:#b8d4b0;border-radius:3px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* Layout */
+  .app{display:flex;height:100vh;width:100vw}
+  .sidebar{
+    width:var(--sidebarW);height:100vh;background:linear-gradient(180deg,#8bae86 0%,#7fa37a 100%);
+    display:flex;flex-direction:column;align-items:center;padding:28px 12px 18px;gap:10px;
+    flex-shrink:0;box-shadow:4px 0 24px rgba(0,0,0,.12);z-index:30;position:relative;
+  }
+  .brand{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:8px}
+  .brand-icon{width:42px;height:42px;border-radius:12px;background:var(--panel);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+  .brand-name{font-size:15px;font-weight:700;color:#fff;letter-spacing:1px}
+  .brand-sub{font-size:10px;color:rgba(255,255,255,.75);margin-top:-6px}
+
+  .nav{display:flex;flex-direction:column;gap:10px;width:100%;flex:1;overflow-y:auto;padding:0 4px}
+  .nav-item{
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    padding:14px 6px;border-radius:var(--radius-sm);color:rgba(255,255,255,.9);
+    font-size:12px;font-weight:600;transition:all .18s;width:100%;text-align:center;line-height:1.2
+  }
+  .nav-item:hover{background:rgba(255,255,255,.12)}
+  .nav-item.active{background:var(--panel);color:var(--green);box-shadow:0 6px 18px rgba(0,0,0,.12)}
+  .nav-item .icn{
+    width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    font-size:18px;background:rgba(255,255,255,.18);transition:all .18s
+  }
+  .nav-item.active .icn{background:var(--green4);color:var(--green)}
+
+  .main{
+    flex:1;height:100vh;overflow:hidden;padding:18px 18px 18px 10px;display:flex;flex-direction:column;
+  }
+  .panel{
+    flex:1;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);
+    overflow-y:auto;padding:26px 28px 28px;position:relative;
+  }
+  .page{display:none;animation:fade .28s ease}
+  .page.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+  .page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+  .page-title{font-size:22px;font-weight:800;color:var(--text);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+  .page-title .icon{font-size:24px}
+  .page-sub{font-size:13px;color:var(--text2)}
+  .today-chip{background:var(--green4);color:var(--green);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;white-space:nowrap;min-width:44px;text-align:center}
+
+  /* Cards */
+  .card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-sm);padding:18px;margin-bottom:16px;box-shadow:0 2px 10px rgba(47,79,47,.04)}
+  .grid{display:grid;gap:14px}
+  .stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:18px}
+  .stat-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px}
+  .stat-card .label{font-size:12px;color:var(--text2);margin-bottom:6px}
+  .stat-card .value{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--green)}
+  .stat-card .sub{font-size:11px;color:var(--text3);margin-top:4px}
+  .stat-card.pink .value{color:var(--pink)}
+  .stat-card.purple .value{color:var(--purple)}
+  .stat-card.cyan .value{color:var(--cyan)}
+  .stat-card.orange .value{color:var(--orange)}
+
+  /* Calendar */
+  .calendar-wrap{margin-bottom:18px}
+  .cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .cal-title{font-size:15px;font-weight:700;color:var(--text)}
+  .cal-nav{display:flex;gap:8px}
+  .cal-nav button{width:28px;height:28px;border-radius:50%;background:var(--green4);color:var(--green);font-size:14px;display:flex;align-items:center;justify-content:center}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+  .cal-cell{padding:10px 4px;border-radius:12px;font-size:13px;color:var(--text);background:#fff;border:1px solid transparent;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .cal-cell .dot{width:5px;height:5px;border-radius:50%;background:var(--green)}
+  .cal-cell.other{color:var(--text3)}
+  .cal-cell.today{background:var(--green);color:#fff;font-weight:700}
+  .cal-cell.today .dot{background:#fff}
+  .cal-cell.selected{background:var(--green4);border-color:var(--green3);color:var(--green);font-weight:700}
+  .cal-head{font-size:11px;color:var(--text3);font-weight:600;padding:6px 0}
+
+  /* Forms */
+  .input-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .input-row input{flex:1;min-width:90px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff}
+  .input-row select{flex:0 0 auto;min-width:80px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff}
+  .input-row input:focus,.input-row select:focus{border-color:var(--green)}
+  .btn{padding:10px 16px;border-radius:10px;font-weight:700;font-size:14px;transition:all .15s;background:var(--green);color:#fff}
+  .btn:hover{filter:brightness(1.05);transform:translateY(-1px)}
+  .btn.sec{background:var(--green4);color:var(--green)}
+  .btn.pink{background:var(--pink)}
+  .btn.outline{background:transparent;color:var(--green);border:1px solid var(--green)}
+  .btn.small{padding:7px 12px;font-size:13px}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+
+  /* Priority pills */
+  .pri{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700}
+  .pri.high{background:rgba(255,55,95,.12);color:var(--pink)}
+  .pri.mid{background:rgba(255,149,0,.12);color:var(--orange)}
+  .pri.low{background:rgba(52,199,89,.12);color:var(--green)}
+
+  /* List items */
+  .item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:#f9fbf9;margin-bottom:8px;transition:all .15s;border:1px solid transparent}
+  .item:hover{border-color:var(--border)}
+  .item .del{margin-left:auto;color:var(--text3);font-size:16px;padding:4px 8px;border-radius:8px}
+  .item .del:hover{color:var(--pink);background:rgba(255,55,95,.08)}
+  .checkbox{width:22px;height:22px;border:2px solid var(--border);border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:all .15s}
+  .checkbox.checked{background:var(--green);border-color:var(--green);color:#fff}
+  .checkbox.checked::after{content:"✓";font-size:13px;font-weight:700}
+  .item.done .text{text-decoration:line-through;color:var(--text3)}
+  .item .text{flex:1;font-size:14px}
+
+  /* Progress */
+  .progress-wrap{margin:6px 0 18px}
+  .progress-bar{height:8px;background:#e8f3e4;border-radius:4px;overflow:hidden}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--green),var(--green3));border-radius:4px;transition:width .4s ease}
+
+  /* Two col */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.two-col{grid-template-columns:1fr}}
+
+  /* Checkin buttons */
+  .checkin-card{padding:18px;text-align:center}
+  .checkin-card .ctitle{font-size:15px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;justify-content:center;gap:8px}
+  .checkin-card .csub{font-size:12px;color:var(--text2);margin-bottom:12px}
+  .checkin-card .ccount{font-size:32px;font-weight:800;letter-spacing:-.02em;color:var(--green);margin-bottom:12px}
+  .checkin-card .ccount .unit{font-size:13px;color:var(--text2);font-weight:600;margin-left:4px}
+
+  /* AI Floating */
+  .ai-fab{position:fixed;right:22px;bottom:22px;width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--green2));box-shadow:0 8px 24px rgba(107,155,107,.45);display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;z-index:110;transition:transform .2s}
+  .ai-fab:hover{transform:scale(1.08) rotate(8deg)}
+  .ai-panel{position:fixed;right:22px;bottom:88px;width:360px;max-width:calc(100vw - 44px);background:var(--panel);border-radius:20px;box-shadow:var(--shadow-lg);z-index:111;display:none;flex-direction:column;overflow:hidden;animation:popin .25s ease}
+  @keyframes popin{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .ai-panel.show{display:flex}
+  .ai-header{padding:14px 18px;background:linear-gradient(135deg,var(--green),var(--green2));color:#fff;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+  .ai-header .close{font-size:20px;cursor:pointer;opacity:.85}
+  .ai-body{padding:14px 18px;max-height:300px;overflow-y:auto;font-size:13px}
+  .ai-msg{padding:8px 12px;border-radius:10px;margin-bottom:8px;background:#f4f7f4;font-size:13px}
+  .ai-msg.ok{background:rgba(52,199,89,.1);color:#1a7a3a}
+  .ai-msg.err{background:rgba(255,55,95,.1);color:#a23044}
+  .ai-input-wrap{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--border)}
+  .ai-input-wrap input{flex:1;padding:10px 12px;border:1px solid var(--border);border-radius:10px}
+
+  /* Modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(47,79,47,.35);backdrop-filter:blur(4px);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+  .modal-bg.show{display:flex}
+  .modal{background:var(--panel);border-radius:20px;max-width:640px;width:100%;max-height:85vh;overflow-y:auto;padding:24px;box-shadow:var(--shadow-lg);animation:popin .25s ease}
+  .modal h2{font-size:20px;margin-bottom:4px;color:var(--text)}
+  .modal .msub{color:var(--text2);font-size:13px;margin-bottom:18px}
+  .modal-close{float:right;font-size:22px;color:var(--text3);cursor:pointer}
+
+  .weight-table{width:100%;border-collapse:collapse;font-size:13px}
+  .weight-table th,.weight-table td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border)}
+  .weight-table th{color:var(--text2);font-weight:700;font-size:12px}
+
+  .tag{display:inline-block;padding:3px 9px;border-radius:6px;font-size:11px;background:var(--green4);color:var(--green);margin-right:4px;font-weight:600}
+  .empty{text-align:center;color:var(--text3);padding:40px 20px;font-size:14px}
+  .section-h{font-size:14px;font-weight:700;margin:6px 0 12px;color:var(--text)}
+  .chart-box{position:relative;height:260px}
+  .num-input{width:90px;padding:10px 12px;border:1px solid var(--border);border-radius:10px}
+  .inline-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .inline-form input{flex:1;min-width:80px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff}
+  .inline-form select{flex:0 0 auto;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff}
+  .inline-form input:focus,.inline-form select:focus{border-color:var(--green)}
+  .week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:8px 0}
+  .week-cell{text-align:center;padding:10px 6px;border-radius:10px;background:#f9fbf9;font-size:12px}
+  .week-cell .day{font-size:11px;color:var(--text2)}
+  .week-cell .num{font-size:18px;font-weight:800;margin-top:4px;color:var(--green)}
+  .week-cell.today{background:var(--green);color:#fff}
+  .week-cell.today .day{color:rgba(255,255,255,.85)}
+  .week-cell.today .num{color:#fff}
+
+  /* 日历浮层 */
+  .date-picker{display:none;position:absolute;background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px;box-shadow:var(--shadow-lg);z-index:50;min-width:260px}
+  .date-picker.show{display:block}
+
+  /* Mobile */
+  @media(max-width:768px){
+    :root{--sidebarW:var(--sidebarWM)}
+    .sidebar{padding:18px 6px 12px;gap:8px}
+    .brand-icon{width:36px;height:36px;font-size:18px}
+    .brand-name,.brand-sub{display:none}
+    .nav{padding:0 2px;gap:8px}
+    .nav-item{padding:10px 2px;gap:4px;font-size:10px}
+    .nav-item .icn{width:30px;height:30px;font-size:16px;border-radius:8px}
+    .main{padding:10px 10px 10px 4px}
+    .panel{padding:16px 14px 20px;border-radius:18px}
+    .page-title{font-size:18px}
+    .page-title .icon{font-size:20px}
+    .stats-row{grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+    .stat-card{padding:12px}
+    .stat-card .value{font-size:18px}
+    .card{padding:14px;margin-bottom:12px}
+    .input-row{flex-wrap:nowrap}
+    .input-row input{flex:1;min-width:0;padding:9px 10px;font-size:14px}
+    .input-row select{flex:0 0 auto;min-width:0;padding:9px 8px;font-size:14px}
+    .input-row .btn{flex:0 0 auto;white-space:nowrap}
+    .inline-form input{flex:1;min-width:0;padding:9px 10px;font-size:14px}
+    .inline-form select{flex:0 0 auto;min-width:0;padding:9px 8px;font-size:14px}
+    .inline-form .btn{flex:0 0 auto;white-space:nowrap}
+    .btn{padding:9px 14px;font-size:13px}
+    .ai-fab{right:14px;bottom:14px;width:50px;height:50px;font-size:22px}
+    .ai-panel{right:10px;left:10px;bottom:76px;width:auto}
+    .checkin-card .ccount{font-size:26px}
+    .two-col{grid-template-columns:1fr}
+    .cal-cell{padding:8px 2px;font-size:12px;min-height:38px}
+  }
+  @media(max-width:768px){
+    .main{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+    .ai-fab{bottom:calc(14px + env(safe-area-inset-bottom))}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon" style="padding:0;overflow:hidden"><img src="icon-180.png" style="width:100%;height:100%;object-fit:cover;border-radius:12px" alt="logo"></div>
+      <div class="brand-name">人生管理</div>
+      <div class="brand-sub">Life Manager</div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-page="todo">
+        <div class="icn">✓</div>
+        <span>每日计划</span>
+      </button>
+      <button class="nav-item" data-page="money">
+        <div class="icn">¥</div>
+        <span>记账本</span>
+      </button>
+      <button class="nav-item" data-page="study">
+        <div class="icn">A</div>
+        <span>学习计划</span>
+      </button>
+      <button class="nav-item" data-page="home">
+        <div class="icn">H</div>
+        <span>家务卫生</span>
+      </button>
+      <button class="nav-item" data-page="health">
+        <div class="icn">W</div>
+        <span>减脂控糖</span>
+      </button>
+      <button class="nav-item" id="weekAnalysisBtn">
+        <div class="icn">Σ</div>
+        <span>周度分析</span>
+      </button>
+      <button class="nav-item" id="backupBtn">
+        <div class="icn">⇅</div>
+        <span>数据备份</span>
+      </button>
+    </nav>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="panel">
+
+      <!-- ====== 每日计划 ====== -->
+      <section class="page active" id="page-todo">
+        <div class="page-header">
+          <div>
+            <div class="page-title"><span class="icon">✓</span>每日计划</div>
+            <div class="page-sub" id="todoDate"></div>
+          </div>
+          <div class="today-chip" id="todoTodayChip">今日</div>
+        </div>
+        <div class="card calendar-wrap">
+          <div class="cal-header">
+            <div class="cal-title" id="calTitle"></div>
+            <div class="cal-nav">
+              <button onclick="changeMonth(-1)">‹</button>
+              <button onclick="changeMonth(1)">›</button>
+            </div>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card"><div class="label">今日待办</div><div class="value" id="todoTotal">0</div></div>
+          <div class="stat-card"><div class="label">已完成</div><div class="value" id="todoDone">0</div></div>
+          <div class="stat-card"><div class="label">完成率</div><div class="value" id="todoRate">0%</div></div>
+        </div>
+        <div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" id="todoProgress" style="width:0%"></div></div></div>
+        <div class="card">
+          <div class="section-h">添加待办</div>
+          <div class="input-row">
+            <input type="text" id="todoInput" placeholder="待办内容" onkeydown="if(event.key==='Enter')addTodo()">
+            <select id="todoPri"><option value="high">高优先级</option><option value="mid" selected>中优先级</option><option value="low">低优先级</option></select>
+            <button class="btn" onclick="addTodo()">添加</button>
+          </div>
+          <div id="todoList"></div>
+        </div>
+      </section>
+
+      <!-- ====== 记账本 ====== -->
+      <section class="page" id="page-money">
+        <div class="page-header">
+          <div>
+            <div class="page-title"><span class="icon">¥</span>记账本</div>
+            <div class="page-sub" id="moneyMonth"></div>
+          </div>
+          <div class="today-chip">本月</div>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card cyan"><div class="label">本月收入</div><div class="value" id="mIncome">¥0</div></div>
+          <div class="stat-card pink"><div class="label">本月支出</div><div class="value" id="mExpense">¥0</div></div>
+          <div class="stat-card"><div class="label">本月结余</div><div class="value" id="mBalance">¥0</div></div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="section-h">记一笔</div>
+            <div class="inline-form">
+              <select id="mType"><option value="expense">支出</option><option value="income">收入</option></select>
+              <input type="number" id="mAmount" placeholder="金额" class="num-input" min="0" step="0.01">
+              <select id="mCategory"></select>
+              <input type="text" id="mNote" placeholder="备注（可选）" style="flex:1;min-width:120px;padding:10px 12px;border:1px solid var(--border);border-radius:10px">
+              <button class="btn" onclick="addMoney()">记录</button>
+            </div>
+            <div id="moneyList" style="max-height:340px;overflow-y:auto"></div>
+          </div>
+          <div class="card">
+            <div class="section-h">支出分类占比</div>
+            <div class="chart-box"><canvas id="moneyChart"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== 学习计划 ====== -->
+      <section class="page" id="page-study">
+        <div class="page-header">
+          <div>
+            <div class="page-title"><span class="icon">A</span>学习计划</div>
+            <div class="page-sub">逻辑 · 数学 · 写作 · 英语 四大板块</div>
+          </div>
+          <div class="today-chip">本周</div>
+        </div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="section-h">每日目标设置</div>
+          <div class="inline-form">
+            <label style="font-size:13px;color:var(--text2)">逻辑</label>
+            <input type="number" id="goal-逻辑" class="num-input" min="0" placeholder="分钟">
+            <label style="font-size:13px;color:var(--text2)">数学</label>
+            <input type="number" id="goal-数学" class="num-input" min="0" placeholder="分钟">
+            <label style="font-size:13px;color:var(--text2)">写作</label>
+            <input type="number" id="goal-写作" class="num-input" min="0" placeholder="分钟">
+            <label style="font-size:13px;color:var(--text2)">英语</label>
+            <input type="number" id="goal-英语" class="num-input" min="0" placeholder="分钟">
+            <button class="btn small" onclick="saveStudyGoals()">保存目标</button>
+          </div>
+          <div id="goalDisplay" style="font-size:13px;color:var(--text2)"></div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="section-h">记录今日学习</div>
+            <div class="inline-form">
+              <select id="sSubject"><option>逻辑</option><option>数学</option><option>写作</option><option>英语</option></select>
+              <input type="number" id="sMinutes" class="num-input" placeholder="分钟" min="0">
+              <button class="btn" onclick="addStudy()">记录</button>
+            </div>
+            <div id="studyToday"></div>
+          </div>
+          <div class="card">
+            <div class="section-h">本周学习趋势</div>
+            <div class="chart-box"><canvas id="studyChart"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== 家务与卫生（日历版）====== -->
+      <section class="page" id="page-home">
+        <div class="page-header">
+          <div>
+            <div class="page-title"><span class="icon">H</span>家务与卫生</div>
+            <div class="page-sub">日历视图 · 点日期查看当天家务 · 点按钮打卡</div>
+          </div>
+          <div class="today-chip" id="homeMonthChip">本月</div>
+        </div>
+
+        <!-- 快捷打卡条 -->
+        <div class="card" style="margin-bottom:14px">
+          <div class="section-h">今日快捷打卡</div>
+          <div class="btn-row" style="margin-bottom:0">
+            <button class="btn small" onclick="checkin('洗头')">＋ 洗头</button>
+            <button class="btn small pink" onclick="checkin('洗衣服')">＋ 洗衣服</button>
+            <button class="btn small" style="background:var(--purple)" onclick="checkin('扫地拖地')">＋ 扫地拖地</button>
+            <button class="btn small" style="background:var(--cyan)" onclick="checkin('卫生间清洁')">＋ 卫生间清洁</button>
+          </div>
+        </div>
+
+        <!-- 月度统计 -->
+        <div class="stats-row">
+          <div class="stat-card"><div class="label">洗头</div><div class="value" id="ci-洗头">0</div><div class="sub">次/月</div></div>
+          <div class="stat-card pink"><div class="label">洗衣服</div><div class="value" id="ci-洗衣服">0</div><div class="sub">次/月</div></div>
+          <div class="stat-card purple"><div class="label">扫地拖地</div><div class="value" id="ci-扫地拖地">0</div><div class="sub">次/月</div></div>
+          <div class="stat-card cyan"><div class="label">卫生间</div><div class="value" id="ci-卫生间清洁">0</div><div class="sub">次/月</div></div>
+        </div>
+
+        <!-- 家务日历 -->
+        <div class="card">
+          <div class="cal-header">
+            <div class="cal-title" id="homeCalTitle"></div>
+            <div class="cal-nav">
+              <button onclick="changeHomeMonth(-1)">‹</button>
+              <button onclick="changeHomeMonth(1)">›</button>
+            </div>
+          </div>
+          <!-- 图例 -->
+          <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--text2);margin-bottom:10px">
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#6b9b6b;vertical-align:middle;margin-right:4px"></span>洗头</span>
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff375f;vertical-align:middle;margin-right:4px"></span>洗衣服</span>
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#af52de;vertical-align:middle;margin-right:4px"></span>扫地拖地</span>
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#5ac8fa;vertical-align:middle;margin-right:4px"></span>卫生间</span>
+          </div>
+          <div class="cal-grid" id="homeCalGrid"></div>
+        </div>
+
+        <!-- 选中日详情 -->
+        <div class="card" style="margin-top:14px">
+          <div class="section-h" id="homeDayTitle">点上方日期查看当天记录</div>
+          <div id="homeDayDetail"></div>
+        </div>
+
+        <!-- 本月明细 -->
+        <div class="card" style="margin-top:14px">
+          <div class="section-h">本月打卡明细</div>
+          <div id="homeList"></div>
+        </div>
+      </section>
+
+      <!-- ====== 减脂与控糖 ====== -->
+      <section class="page" id="page-health">
+        <div class="page-header">
+          <div>
+            <div class="page-title"><span class="icon">W</span>减脂与控糖</div>
+            <div class="page-sub" id="healthMonth"></div>
+          </div>
+          <div class="today-chip">本月</div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="section-h">控糖打卡</div>
+            <div class="btn-row">
+              <button class="btn small pink" onclick="addSugar('奶茶')">+1 奶茶</button>
+              <button class="btn small outline" onclick="removeSugar('奶茶')">-1 奶茶</button>
+              <button class="btn small" style="background:var(--purple)" onclick="addSugar('甜品')">+1 甜品</button>
+              <button class="btn small outline" style="color:var(--purple);border-color:var(--purple)" onclick="removeSugar('甜品')">-1 甜品</button>
+            </div>
+            <div class="stats-row" style="margin-bottom:0">
+              <div class="stat-card pink"><div class="label">本月奶茶</div><div class="value" id="sugarTea">0</div><div class="sub">杯</div></div>
+              <div class="stat-card purple"><div class="label">本月甜品</div><div class="value" id="sugarDessert">0</div><div class="sub">次</div></div>
+              <div class="stat-card"><div class="label">合计</div><div class="value" id="sugarTotal">0</div><div class="sub">次</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="section-h">体重记录</div>
+            <div class="inline-form">
+              <select id="wTime"><option value="morning">早上</option><option value="evening">晚上</option></select>
+              <input type="number" id="wWeight" class="num-input" placeholder="kg" step="0.1" min="20" max="300">
+              <button class="btn" onclick="addWeight()">记录</button>
+            </div>
+            <div class="stats-row" style="margin-bottom:0">
+              <div class="stat-card cyan"><div class="label">今早体重</div><div class="value" id="wMorning">-</div><div class="sub">kg</div></div>
+              <div class="stat-card indigo" style="background:#f5f5ff"><div class="label">今晚体重</div><div class="value" id="wEvening" style="color:var(--indigo)">-</div><div class="sub">kg</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <div class="section-h">体重趋势（本月折线图）</div>
+          <div class="chart-box" style="height:280px"><canvas id="weightChart"></canvas></div>
+        </div>
+        <div class="two-col" style="margin-top:14px">
+          <div class="card">
+            <div class="section-h">月度汇总</div>
+            <div id="weightMonthly"></div>
+          </div>
+          <div class="card">
+            <div class="section-h">年度汇总</div>
+            <div id="weightYearly"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<!-- AI Floating -->
+<div class="ai-fab" onclick="toggleAI()">🤖</div>
+<div class="ai-panel" id="aiPanel">
+  <div class="ai-header"><span>🤖 AI 智能助手</span><span class="close" onclick="toggleAI()">×</span></div>
+  <div class="ai-body" id="aiBody">
+    <div class="ai-msg">你好！用中文描述，我会自动识别并记录。例如：<br>• "花了50块吃火锅"<br>• "今日体重46kg"<br>• "点了一杯蜜雪冰城奶茶"<br>• "学英语30分钟"<br>• "洗头了"</div>
+  </div>
+  <div class="ai-input-wrap">
+    <input type="text" id="aiInput" placeholder="输入..." onkeydown="if(event.key==='Enter')aiParse()">
+    <button class="btn small" onclick="aiParse()">发送</button>
+  </div>
+</div>
+
+<!-- Modal: 周度分析 -->
+<div class="modal-bg" id="weekModal">
+  <div class="modal">
+    <span class="modal-close" onclick="document.getElementById('weekModal').classList.remove('show')">×</span>
+    <h2>周度数据分析</h2>
+    <div class="msub" id="weekRange"></div>
+    <div id="weekContent"></div>
+  </div>
+</div>
+
+<!-- Modal: 备份 -->
+<div class="modal-bg" id="backupModal">
+  <div class="modal">
+    <span class="modal-close" onclick="document.getElementById('backupModal').classList.remove('show')">×</span>
+    <h2>数据备份</h2>
+    <div class="msub">所有数据存储在浏览器 localStorage，可导出 JSON 备份</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
+      <button class="btn" onclick="exportData()">导出 JSON 备份</button>
+      <label class="btn sec" style="display:inline-block">导入 JSON
+        <input type="file" accept=".json" style="display:none" onchange="importData(event)">
+      </label>
+      <button class="btn pink" onclick="if(confirm('确定清空所有数据？不可恢复！'))clearAll()">清空所有数据</button>
+    </div>
+    <div style="font-size:12px;color:var(--text2);padding:10px;background:#f9fbf9;border-radius:10px" id="dataStats"></div>
+  </div>
+</div>
+
+<script>
+/* ============ Storage ============ */
+const KEY='life_mgmt_v1';
+let DB=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(DB));}
+function todayKey(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function monthKey(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;}
+function fmtDate(d){const w=['日','一','二','三','四','五','六'];return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 星期${w[d.getDay()]}`;}
+function pad(n){return String(n).padStart(2,'0')}
+
+// init collections
+if(!DB.todos)DB.todos=[];
+if(!DB.money)DB.money=[];
+if(!DB.study)DB.study=[];
+if(!DB.checkins)DB.checkins=[];
+if(!DB.sugar)DB.sugar=[];
+if(!DB.weights)DB.weights=[];
+if(!DB.studyGoals)DB.studyGoals={'逻辑':60,'数学':60,'写作':30,'英语':30};
+save();
+
+/* ============ Navigation ============ */
+document.querySelectorAll('.nav-item[data-page]').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById('page-'+b.dataset.page).classList.add('active');
+    renderCurrent(b.dataset.page);
+  };
+});
+document.getElementById('weekAnalysisBtn').onclick=()=>{
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.getElementById('weekAnalysisBtn').classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  renderWeekAnalysis();document.getElementById('weekModal').classList.add('show');
+};
+document.getElementById('backupBtn').onclick=()=>{
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.getElementById('backupBtn').classList.add('active');
+  renderDataStats();document.getElementById('backupModal').classList.add('show');
+};
+// 弹窗关闭后恢复导航选中
+['weekModal','backupModal'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',e=>{
+    if(e.target.classList.contains('modal-bg')){
+      document.getElementById(id).classList.remove('show');
+      restoreNav();
+    }
+  });
+});
+document.querySelectorAll('.modal-close').forEach(x=>x.onclick=()=>{setTimeout(restoreNav,0);});
+function restoreNav(){
+  const page=document.querySelector('.page.active');
+  if(page){
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    const b=document.querySelector('.nav-item[data-page="'+page.id.replace('page-','')+'"]');
+    if(b)b.classList.add('active');
+  }
+}
+
+function renderCurrent(page){
+  if(page==='todo')renderTodo();
+  if(page==='money')renderMoney();
+  if(page==='study')renderStudy();
+  if(page==='home')renderHome();
+  if(page==='health')renderHealth();
+}
+
+/* ============ Calendar ============ */
+let calDate=new Date();
+function changeMonth(delta){
+  calDate.setMonth(calDate.getMonth()+delta);
+  renderCalendar();
+}
+function renderCalendar(){
+  const y=calDate.getFullYear(),m=calDate.getMonth();
+  document.getElementById('calTitle').textContent=`${y}年${m+1}月`;
+  const grid=document.getElementById('calGrid');
+  grid.innerHTML='';
+  const days=['日','一','二','三','四','五','六'];
+  days.forEach(d=>{const h=document.createElement('div');h.className='cal-head';h.textContent=d;grid.appendChild(h);});
+  const first=new Date(y,m,1);
+  const start=first.getDay();
+  const lastDay=new Date(y,m+1,0).getDate();
+  const prevLast=new Date(y,m,0).getDate();
+  const today=todayKey();
+  // previous month
+  for(let i=start-1;i>=0;i--){
+    const cell=document.createElement('div');cell.className='cal-cell other';
+    cell.textContent=prevLast-i;grid.appendChild(cell);
+  }
+  // current month
+  for(let d=1;d<=lastDay;d++){
+    const dk=`${y}-${pad(m+1)}-${pad(d)}`;
+    const cell=document.createElement('div');cell.className='cal-cell';
+    if(dk===today)cell.classList.add('today');
+    else if(dk===selectedDate)cell.classList.add('selected');
+    cell.innerHTML=`<div>${d}</div>`;
+    if(DB.todos.some(t=>t.date===dk)||DB.money.some(x=>x.date===dk)||DB.study.some(x=>x.date===dk)||DB.checkins.some(x=>x.date===dk)||DB.sugar.some(x=>x.date===dk)||DB.weights.some(x=>x.date===dk)){
+      cell.innerHTML+=`<div class="dot"></div>`;
+    }
+    cell.onclick=()=>{selectedDate=dk;renderCalendar();};
+    grid.appendChild(cell);
+  }
+  // next month
+  const rem=(start+lastDay)%7;
+  const nextDays=rem===0?0:7-rem;
+  for(let d=1;d<=nextDays;d++){
+    const cell=document.createElement('div');cell.className='cal-cell other';
+    cell.textContent=d;grid.appendChild(cell);
+  }
+}
+let selectedDate=todayKey();
+
+/* ============ 1. Todo ============ */
+if(!DB.todos)DB.todos=[];
+function addTodo(){
+  const t=document.getElementById('todoInput').value.trim();
+  if(!t)return;
+  const pri=document.getElementById('todoPri').value;
+  DB.todos.push({id:Date.now(),text:t,pri,done:false,date:todayKey()});
+  document.getElementById('todoInput').value='';
+  save();renderTodo();renderCalendar();
+}
+function toggleTodo(id){const t=DB.todos.find(x=>x.id===id);if(t){t.done=!t.done;save();renderTodo();}}
+function delTodo(id){DB.todos=DB.todos.filter(x=>x.id!==id);save();renderTodo();renderCalendar();}
+function renderTodo(){
+  document.getElementById('todoDate').textContent=fmtDate(new Date());
+  document.getElementById('todoTodayChip').textContent=todayKey().slice(5).replace('-','/');
+  const today=DB.todos.filter(t=>t.date===todayKey());
+  const done=today.filter(t=>t.done).length;
+  const total=today.length;
+  document.getElementById('todoTotal').textContent=total;
+  document.getElementById('todoDone').textContent=done;
+  const rate=total?Math.round(done/total*100):0;
+  document.getElementById('todoRate').textContent=rate+'%';
+  document.getElementById('todoProgress').style.width=rate+'%';
+  const order={high:0,mid:1,low:2};
+  today.sort((a,b)=>order[a.pri]-order[b.pri]);
+  const list=document.getElementById('todoList');
+  if(!today.length){list.innerHTML='<div class="empty">今日还没有待办，添加一个吧 ✨</div>';return;}
+  list.innerHTML=today.map(t=>`
+    <div class="item ${t.done?'done':''}">
+      <div class="checkbox ${t.done?'checked':''}" onclick="toggleTodo(${t.id})"></div>
+      <span class="text">${esc(t.text)}</span>
+      <span class="pri ${t.pri}">${t.pri==='high'?'高':t.pri==='mid'?'中':'低'}</span>
+      <span class="del" onclick="delTodo(${t.id})">🗑</span>
+    </div>`).join('');
+}
+
+/* ============ 2. Money ============ */
+const CATS=['餐饮','交通','购物','娱乐','住房','医疗','教育','工资','理财','通讯','人情','其他'];
+if(!DB.money)DB.money=[];
+let moneyChart=null;
+document.getElementById('mType').onchange=()=>{renderCatOptions();};
+function renderCatOptions(){
+  const type=document.getElementById('mType').value;
+  const incomeCats=['工资','理财','其他'];
+  const cats=type==='income'?incomeCats:CATS;
+  document.getElementById('mCategory').innerHTML=cats.map(c=>`<option>${c}</option>`).join('');
+}
+function addMoney(){
+  const type=document.getElementById('mType').value;
+  const amount=parseFloat(document.getElementById('mAmount').value);
+  const cat=document.getElementById('mCategory').value;
+  const note=document.getElementById('mNote').value.trim();
+  if(!amount||amount<=0){alert('请输入有效金额');return;}
+  DB.money.push({id:Date.now(),type,amount,cat,note,date:todayKey(),ts:Date.now()});
+  document.getElementById('mAmount').value='';document.getElementById('mNote').value='';
+  save();renderMoney();renderCalendar();
+}
+function delMoney(id){DB.money=DB.money.filter(x=>x.id!==id);save();renderMoney();renderCalendar();}
+function renderMoney(){
+  document.getElementById('moneyMonth').textContent=`${new Date().getFullYear()}年${new Date().getMonth()+1}月`;
+  const mk=monthKey();
+  const month=DB.money.filter(m=>m.date.startsWith(mk));
+  const inc=month.filter(m=>m.type==='income').reduce((s,m)=>s+m.amount,0);
+  const exp=month.filter(m=>m.type==='expense').reduce((s,m)=>s+m.amount,0);
+  document.getElementById('mIncome').textContent='¥'+inc.toFixed(2);
+  document.getElementById('mExpense').textContent='¥'+exp.toFixed(2);
+  document.getElementById('mBalance').textContent='¥'+(inc-exp).toFixed(2);
+  const list=document.getElementById('moneyList');
+  const sorted=[...month].sort((a,b)=>b.ts-a.ts);
+  list.innerHTML=sorted.length?sorted.map(m=>`
+    <div class="item">
+      <span style="font-size:18px">${m.type==='income'?'💰':'🛒'}</span>
+      <div style="flex:1"><div style="font-weight:700;font-size:14px">${esc(m.cat)} ${m.note?'· '+esc(m.note):''}</div><div style="font-size:11px;color:var(--text2)">${m.date}</div></div>
+      <span style="font-weight:800;color:${m.type==='income'?'#34c759':'var(--pink)'}">${m.type==='income'?'+':'-'}¥${m.amount.toFixed(2)}</span>
+      <span class="del" onclick="delMoney(${m.id})">🗑</span>
+    </div>`).join(''):'<div class="empty">本月还没有记录</div>';
+  const expByCat={};
+  month.filter(m=>m.type==='expense').forEach(m=>{expByCat[m.cat]=(expByCat[m.cat]||0)+m.amount;});
+  const labels=Object.keys(expByCat),data=Object.values(expByCat);
+  const colors=['#6b9b6b','#ff375f','#af52de','#5ac8fa','#5856d6','#ff9500','#34c759','#ff2d55','#ffd60a','#5e5ce6','#bf5af2','#ac8e68'];
+  if(moneyChart)moneyChart.destroy();
+  moneyChart=new Chart(document.getElementById('moneyChart'),{
+    type:'doughnut',
+    data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:0}]},
+    options:{plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:10}}},cutout:'62%'}
+  });
+  if(!labels.length)document.getElementById('moneyChart').parentElement.insertAdjacentHTML('afterbegin','<div class="empty" id="noExp">暂无支出数据</div>');
+  else document.getElementById('noExp')?.remove();
+}
+
+/* ============ 3. Study ============ */
+if(!DB.study)DB.study=[];
+if(!DB.studyGoals)DB.studyGoals={'逻辑':60,'数学':60,'写作':30,'英语':30};
+let studyChart=null;
+function saveStudyGoals(){
+  ['逻辑','数学','写作','英语'].forEach(s=>{const v=parseInt(document.getElementById('goal-'+s).value);if(v>=0)DB.studyGoals[s]=v;});
+  save();renderStudy();
+}
+function addStudy(){
+  const sub=document.getElementById('sSubject').value;
+  const min=parseInt(document.getElementById('sMinutes').value);
+  if(!min||min<=0){alert('请输入分钟数');return;}
+  const exist=DB.study.find(s=>s.date===todayKey()&&s.subject===sub);
+  if(exist){exist.minutes+=min;}
+  else DB.study.push({id:Date.now(),subject:sub,minutes:min,date:todayKey()});
+  document.getElementById('sMinutes').value='';
+  save();renderStudy();renderCalendar();
+}
+function delStudy(id){DB.study=DB.study.filter(x=>x.id!==id);save();renderStudy();renderCalendar();}
+function renderStudy(){
+  ['逻辑','数学','写作','英语'].forEach(s=>{document.getElementById('goal-'+s).value=DB.studyGoals[s]||'';});
+  document.getElementById('goalDisplay').innerHTML='每日目标：'+['逻辑','数学','写作','英语'].map(s=>`${s} ${DB.studyGoals[s]||0}分钟`).join(' · ');
+  const today=DB.study.filter(s=>s.date===todayKey());
+  const totalToday=today.reduce((s,x)=>s+x.minutes,0);
+  const todayHTML=today.length?today.map(s=>{
+    const goal=DB.studyGoals[s.subject]||0;
+    const pct=goal?Math.min(100,Math.round(s.minutes/goal*100)):'-';
+    return `<div class="item"><span class="tag">${esc(s.subject)}</span><span class="text">${s.minutes}分钟 ${goal?`· 目标${goal}分钟 (${pct}%)`:''}</span><span class="del" onclick="delStudy(${s.id})">🗑</span></div>`;
+  }).join(''):'<div class="empty">今日还没有学习记录</div>';
+  document.getElementById('studyToday').innerHTML=`<div style="font-size:12px;color:var(--text2);margin-bottom:8px">今日合计 ${totalToday} 分钟</div>`+todayHTML;
+  const days=[];
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`);}
+  const subjects=['逻辑','数学','写作','英语'];
+  const datasets=subjects.map((s,i)=>{
+    const colors=['#6b9b6b','#ff375f','#af52de','#5ac8fa'];
+    return {label:s,data:days.map(d=>{const r=DB.study.find(x=>x.date===d&&x.subject===s);return r?r.minutes:0;}),backgroundColor:colors[i],borderRadius:6};
+  });
+  const labels=days.map(d=>{const dt=new Date(d);return `${dt.getMonth()+1}/${dt.getDate()}`;});
+  if(studyChart)studyChart.destroy();
+  studyChart=new Chart(document.getElementById('studyChart'),{
+    type:'bar',
+    data:{labels,datasets},
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:8}}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true,grid:{color:'#f0f0f5'}}}}
+  });
+}
+
+/* ============ 4. Home / Checkin ============ */
+if(!DB.checkins)DB.checkins=[];
+function checkin(type){
+  DB.checkins.push({id:Date.now(),type,date:todayKey(),ts:Date.now()});
+  save();renderHome();renderCalendar();
+  // 打卡后自动选中今天
+  selectedHomeDate=todayKey();
+}
+function undoCheckin(id){DB.checkins=DB.checkins.filter(x=>x.id!==id);save();renderHome();renderCalendar();}
+// 家务日历状态
+let homeCalDate=new Date();
+let selectedHomeDate=todayKey();
+const HOME_COLORS={'洗头':'#6b9b6b','洗衣服':'#ff375f','扫地拖地':'#af52de','卫生间清洁':'#5ac8fa'};
+const HOME_ICONS={'洗头':'💧','洗衣服':'👕','扫地拖地':'🧹','卫生间清洁':'🚽'};
+function changeHomeMonth(delta){homeCalDate.setMonth(homeCalDate.getMonth()+delta);renderHome();}
+function renderHome(){
+  const mk=monthKey();
+  document.getElementById('homeMonthChip').textContent=new Date().getMonth()+1+'月';
+  ['洗头','洗衣服','扫地拖地','卫生间清洁'].forEach(t=>{
+    const c=DB.checkins.filter(x=>x.type===t&&x.date.startsWith(mk)).length;
+    document.getElementById('ci-'+t).textContent=c;
+  });
+  const month=DB.checkins.filter(x=>x.date.startsWith(mk)).sort((a,b)=>b.ts-a.ts);
+  document.getElementById('homeList').innerHTML=month.length?month.map(c=>`<div class="item"><span style="font-size:16px">${HOME_ICONS[c.type]}</span><span class="text">${esc(c.type)} 打卡</span><span style="font-size:11px;color:var(--text2)">${c.date}</span><span class="del" onclick="undoCheckin(${c.id})">🗑</span></div>`).join(''):'<div class="empty">本月还没有打卡记录</div>';
+  renderHomeCalendar();
+  renderHomeDayDetail();
+}
+function renderHomeCalendar(){
+  const y=homeCalDate.getFullYear(),m=homeCalDate.getMonth();
+  document.getElementById('homeCalTitle').textContent=`${y}年${m+1}月`;
+  const grid=document.getElementById('homeCalGrid');
+  grid.innerHTML='';
+  ['日','一','二','三','四','五','六'].forEach(d=>{const h=document.createElement('div');h.className='cal-head';h.textContent=d;grid.appendChild(h);});
+  const start=new Date(y,m,1).getDay();
+  const lastDay=new Date(y,m+1,0).getDate();
+  const prevLast=new Date(y,m,0).getDate();
+  const today=todayKey();
+  // 当月打卡按日期分组
+  const mk=`${y}-${pad(m+1)}`;
+  const dayMap={};
+  DB.checkins.filter(x=>x.date.startsWith(mk)).forEach(c=>{
+    if(!dayMap[c.date])dayMap[c.date]=[];
+    dayMap[c.date].push(c.type);
+  });
+  for(let i=start-1;i>=0;i--){
+    const cell=document.createElement('div');cell.className='cal-cell other';cell.textContent=prevLast-i;grid.appendChild(cell);
+  }
+  for(let d=1;d<=lastDay;d++){
+    const dk=`${y}-${pad(m+1)}-${pad(d)}`;
+    const cell=document.createElement('div');cell.className='cal-cell';
+    if(dk===today)cell.classList.add('today');
+    if(dk===selectedHomeDate&&dk!==today)cell.classList.add('selected');
+    let dots='';
+    if(dayMap[dk]){
+      // 去重显示颜色点
+      [...new Set(dayMap[dk])].forEach(t=>{dots+=`<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${HOME_COLORS[t]};margin:0 1px"></span>`;});
+    }
+    cell.innerHTML=`<div>${d}</div><div style="height:8px;display:flex;align-items:center;justify-content:center;margin-top:2px">${dots}</div>`;
+    cell.onclick=()=>{selectedHomeDate=dk;renderHome();};
+    grid.appendChild(cell);
+  }
+  const rem=(start+lastDay)%7;
+  const nextDays=rem===0?0:7-rem;
+  for(let d=1;d<=nextDays;d++){const cell=document.createElement('div');cell.className='cal-cell other';cell.textContent=d;grid.appendChild(cell);}
+}
+function renderHomeDayDetail(){
+  const dk=selectedHomeDate;
+  const items=DB.checkins.filter(x=>x.date===dk).sort((a,b)=>a.ts-b.ts);
+  const title=`${dk.replace(/-/g,'/')} 当天记录`;
+  document.getElementById('homeDayTitle').textContent=title;
+  if(!items.length){
+    document.getElementById('homeDayDetail').innerHTML='<div class="empty">当天没有家务打卡</div>';
+    return;
+  }
+  // 去重统计
+  const cnt={};
+  items.forEach(i=>cnt[i.type]=(cnt[i.type]||0)+1);
+  document.getElementById('homeDayDetail').innerHTML=`
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      ${Object.keys(cnt).map(t=>`<span class="tag" style="background:${HOME_COLORS[t]}22;color:${HOME_COLORS[t]}">${HOME_ICONS[t]} ${esc(t)} ×${cnt[t]}</span>`).join('')}
+    </div>
+    ${items.map(c=>`<div class="item"><span style="font-size:16px">${HOME_ICONS[c.type]}</span><span class="text">${esc(c.type)} 打卡</span><span style="font-size:11px;color:var(--text2)">${new Date(c.ts).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</span><span class="del" onclick="undoCheckin(${c.id})">🗑</span></div>`).join('')}`;
+}
+
+/* ============ 5. Health ============ */
+if(!DB.sugar)DB.sugar=[];
+if(!DB.weights)DB.weights=[];
+let weightChart=null;
+function addSugar(type){
+  DB.sugar.push({id:Date.now(),type,date:todayKey(),ts:Date.now(),note:''});
+  save();renderHealth();renderCalendar();
+}
+function addSugarWithNote(type,note){
+  DB.sugar.push({id:Date.now(),type,date:todayKey(),ts:Date.now(),note:note||''});
+  save();renderHealth();renderCalendar();
+}
+function delSugar(id){DB.sugar=DB.sugar.filter(x=>x.id!==id);save();renderHealth();renderCalendar();}
+function removeSugar(type){
+  // 删除最近一条指定类型的今日记录
+  const todayItems=DB.sugar.filter(s=>s.type===type&&s.date===todayKey()).sort((a,b)=>b.ts-a.ts);
+  if(!todayItems.length){
+    // 没有今天的，尝试删本月最近一条
+    const mk=monthKey();
+    const monthItems=DB.sugar.filter(s=>s.type===type&&s.date.startsWith(mk)).sort((a,b)=>b.ts-a.ts);
+    if(!monthItems.length){alert('没有可撤销的'+type+'记录');return;}
+    DB.sugar=DB.sugar.filter(x=>x.id!==monthItems[0].id);
+  }else{
+    DB.sugar=DB.sugar.filter(x=>x.id!==todayItems[0].id);
+  }
+  save();renderHealth();renderCalendar();
+}
+function addWeight(time,val){
+  if(!time){time=document.getElementById('wTime').value;val=parseFloat(document.getElementById('wWeight').value);}
+  if(!val||val<=0){alert('请输入有效体重');return;}
+  const dk=todayKey();
+  let rec=DB.weights.find(w=>w.date===dk);
+  if(!rec){rec={id:Date.now(),date:dk};DB.weights.push(rec);}
+  rec[time]=val;
+  document.getElementById('wWeight').value='';
+  save();renderHealth();renderCalendar();
+}
+function renderHealth(){
+  const mk=monthKey();
+  document.getElementById('healthMonth').textContent=`${new Date().getFullYear()}年${new Date().getMonth()+1}月`;
+  const monthSugar=DB.sugar.filter(s=>s.date.startsWith(mk));
+  const tea=monthSugar.filter(s=>s.type==='奶茶').length;
+  const dessert=monthSugar.filter(s=>s.type==='甜品').length;
+  document.getElementById('sugarTea').textContent=tea;
+  document.getElementById('sugarDessert').textContent=dessert;
+  document.getElementById('sugarTotal').textContent=tea+dessert;
+  const tw=DB.weights.find(w=>w.date===todayKey());
+  document.getElementById('wMorning').textContent=tw&&tw.morning?tw.morning:'-';
+  document.getElementById('wEvening').textContent=tw&&tw.evening?tw.evening:'-';
+  const monthW=DB.weights.filter(w=>w.date.startsWith(mk)).sort((a,b)=>a.date.localeCompare(b.date));
+  const labels=monthW.map(w=>w.date.slice(8));
+  if(weightChart)weightChart.destroy();
+  weightChart=new Chart(document.getElementById('weightChart'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'早上',data:monthW.map(w=>w.morning||null),borderColor:'#5ac8fa',backgroundColor:'rgba(90,200,250,.1)',tension:.35,fill:true,spanGaps:true,pointRadius:4,pointBackgroundColor:'#5ac8fa'},
+      {label:'晚上',data:monthW.map(w=>w.evening||null),borderColor:'#5856d6',backgroundColor:'rgba(88,86,214,.1)',tension:.35,fill:true,spanGaps:true,pointRadius:4,pointBackgroundColor:'#5856d6'}
+    ]},
+    options:{plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:10}}},scales:{y:{beginAtZero:false,grid:{color:'#f0f0f5'}},x:{grid:{display:false}}}}
+  });
+  const months={};
+  DB.weights.forEach(w=>{const m=w.date.slice(0,7);if(!months[m])months[m]=[];months[m].push(w);});
+  const monthRows=Object.keys(months).sort().reverse().slice(0,6).map(m=>{
+    const ws=months[m];const ms=ws.filter(w=>w.morning);const es=ws.filter(w=>w.evening);
+    const mAvg=ms.length?(ms.reduce((s,w)=>s+w.morning,0)/ms.length).toFixed(1):'-';
+    const eAvg=es.length?(es.reduce((s,w)=>s+w.evening,0)/es.length).toFixed(1):'-';
+    return `<tr><td>${m}</td><td>${ms.length}</td><td>${mAvg}</td><td>${eAvg}</td></tr>`;
+  }).join('');
+  document.getElementById('weightMonthly').innerHTML=`<table class="weight-table"><tr><th>月份</th><th>记录天数</th><th>早均(kg)</th><th>晚均(kg)</th></tr>${monthRows||'<tr><td colspan=4 class=empty>暂无数据</td></tr>'}</table>`;
+  const years={};
+  DB.weights.forEach(w=>{const y=w.date.slice(0,4);if(!years[y])years[y]=[];years[y].push(w);});
+  const yearRows=Object.keys(years).sort().reverse().map(y=>{
+    const ws=years[y];const ms=ws.filter(w=>w.morning);const es=ws.filter(w=>w.evening);
+    const mAvg=ms.length?(ms.reduce((s,w)=>s+w.morning,0)/ms.length).toFixed(1):'-';
+    const eAvg=es.length?(es.reduce((s,w)=>s+w.evening,0)/es.length).toFixed(1):'-';
+    return `<tr><td>${y}</td><td>${ws.length}</td><td>${mAvg}</td><td>${eAvg}</td></tr>`;
+  }).join('');
+  document.getElementById('weightYearly').innerHTML=`<table class="weight-table"><tr><th>年份</th><th>记录天数</th><th>早均(kg)</th><th>晚均(kg)</th></tr>${yearRows||'<tr><td colspan=4 class=empty>暂无数据</td></tr>'}</table>`;
+}
+
+/* ============ AI Input ============ */
+function toggleAI(){document.getElementById('aiPanel').classList.toggle('show');}
+function aiLog(msg,type){const b=document.getElementById('aiBody');const d=document.createElement('div');d.className='ai-msg '+(type||'');d.innerHTML=msg;b.appendChild(d);b.scrollTop=b.scrollHeight;}
+function aiParse(){
+  const text=document.getElementById('aiInput').value.trim();
+  if(!text)return;
+  aiLog('💬 '+esc(text),'');
+  document.getElementById('aiInput').value='';
+  const result=parseAI(text);
+  if(result){aiLog('✅ '+result,'ok');}else{aiLog('❓ 没识别出来，试试："花了50块吃火锅"、"体重46kg"、"点杯奶茶"、"学英语30分钟"、"洗头了"','err');}
+}
+function parseAI(text){
+  let m=text.match(/体[重]?[\s:：]*(早|晚)?[\s:]*(\d+(?:\.\d+)?)\s*(kg|公斤|斤)?/);
+  if(!m)m=text.match(/(\d+(?:\.\d+)?)\s*(kg|公斤)\s*体[重]?/);
+  if(m){
+    let val=parseFloat(m[2]);
+    if(m[3]==='斤')val=val/2;
+    const time=m[1]? (m[1]==='早'?'morning':'evening') : 'morning';
+    addWeight(time,val);
+    return `已记录体重 ${val}kg（${time==='morning'?'早上':'晚上'}）→ 减脂控糖模块`;
+  }
+  m=text.match(/(?:花[了]?|消费|买|付|支出|用[了]?)[\s]*(\d+(?:\.\d+)?)\s*(块|元|块钱)?/);
+  if(m){
+    const amount=parseFloat(m[1]);
+    const cat=detectCategory(text);
+    DB.money.push({id:Date.now(),type:'expense',amount,cat,note:text,date:todayKey(),ts:Date.now()});
+    save();renderMoney();renderCalendar();
+    return `已记录支出 ¥${amount}（${cat}）→ 记账本模块`;
+  }
+  m=text.match(/(?:收入|收到|工资|进账|赚[了]?)[\s]*(\d+(?:\.\d+)?)\s*(块|元)?/);
+  if(m){
+    const amount=parseFloat(m[1]);
+    const cat=text.includes('工资')?'工资':text.includes('理财')?'理财':'其他';
+    DB.money.push({id:Date.now(),type:'income',amount,cat,note:text,date:todayKey(),ts:Date.now()});
+    save();renderMoney();renderCalendar();
+    return `已记录收入 ¥${amount}（${cat}）→ 记账本模块`;
+  }
+  if(text.includes('奶茶')||text.includes('蜜雪')||text.includes('喜茶')||text.includes('奈雪')||text.includes('茶百道')||text.includes('霸王茶姬')){
+    addSugarWithNote('奶茶',text);
+    return `已记录奶茶 +1 → 减脂控糖模块`;
+  }
+  if(text.includes('甜品')||text.includes('蛋糕')||text.includes('甜点')||text.includes('冰淇淋')||text.includes('奶茶')===false&&text.includes('糖')){
+    addSugarWithNote('甜品',text);
+    return `已记录甜品 +1 → 减脂控糖模块`;
+  }
+  const studyMap={'逻辑':'逻辑','数学':'数学','写作':'写作','英语':'英语','英文':'英语'};
+  for(const k in studyMap){
+    if(text.includes(k)){
+      const mm=text.match(/(\d+)\s*(分钟|min|分)?/);
+      const min=mm?parseInt(mm[1]):30;
+      const sub=studyMap[k];
+      const exist=DB.study.find(s=>s.date===todayKey()&&s.subject===sub);
+      if(exist)exist.minutes+=min;else DB.study.push({id:Date.now(),subject:sub,minutes:min,date:todayKey()});
+      save();renderStudy();renderCalendar();
+      return `已记录${sub}学习 ${min}分钟 → 学习计划模块`;
+    }
+  }
+  const homeMap=[['洗头','洗头'],['洗发','洗头'],['洗衣服','洗衣服'],['洗衣','洗衣服'],['扫地','扫地拖地'],['拖地','扫地拖地'],['卫生间','卫生间清洁'],['厕所','卫生间清洁']];
+  for(const [k,v] of homeMap){
+    if(text.includes(k)){
+      DB.checkins.push({id:Date.now(),type:v,date:todayKey(),ts:Date.now()});
+      save();renderHome();renderCalendar();
+      return `已打卡${v} → 家务与卫生模块`;
+    }
+  }
+  if(text.startsWith('待办')||text.startsWith('计划')||text.startsWith('要')||text.startsWith('记得')){
+    const t=text.replace(/^(待办|计划|记得|要做|要完成)[\s:：]*/,'').trim();
+    if(t){DB.todos.push({id:Date.now(),text:t,pri:'mid',done:false,date:todayKey()});save();renderTodo();renderCalendar();return `已添加待办：${t} → 每日计划模块`;}
+  }
+  return null;
+}
+function detectCategory(text){
+  const rules=[['餐饮',/吃|喝|饭|餐|面|米|外卖|火锅|烧烤|早餐|午餐|晚餐|宵夜|零食|饮料/],['交通',/车|地铁|公交|打车|出租|高铁|火车|飞机|滴滴|加油/],['购物',/买|购|淘宝|京东|拼多多|衣服|鞋|数码|电器/],['娱乐',/电影|游戏|KTV|唱歌|门票|旅游|演唱会/],['住房',/房租|水电|物业|燃气|宽带/],['医疗',/药|医院|看病|挂号|体检/],['教育',/书|课|培训|学费|报班/],['通讯',/话费|流量|充值/],['人情',/红包|礼物|份子|随礼/],['理财',/基金|股票|理财|定投/]];
+  for(const [cat,re] of rules)if(re.test(text))return cat;
+  return '其他';
+}
+
+/* ============ Week Analysis ============ */
+function renderWeekAnalysis(){
+  const today=new Date();
+  const days=[];
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`);}
+  document.getElementById('weekRange').textContent=`本周 ${days[0]} 至 ${days[6]}`;
+  const weekTodos=DB.todos.filter(t=>days.includes(t.date));
+  const todoDone=weekTodos.filter(t=>t.done).length;
+  const weekMoney=DB.money.filter(m=>days.includes(m.date));
+  const weekExp=weekMoney.filter(m=>m.type==='expense').reduce((s,m)=>s+m.amount,0);
+  const weekInc=weekMoney.filter(m=>m.type==='income').reduce((s,m)=>s+m.amount,0);
+  const weekStudy=DB.study.filter(s=>days.includes(s.date));
+  const studyMin=weekStudy.reduce((s,x)=>s+x.minutes,0);
+  const weekCheck=DB.checkins.filter(c=>days.includes(c.date));
+  const weekSugar=DB.sugar.filter(s=>days.includes(s.date));
+  const weekW=DB.weights.filter(w=>days.includes(w.date));
+  const wAvg=weekW.length&&weekW.filter(w=>w.morning).length?(weekW.filter(w=>w.morning).reduce((s,w)=>s+w.morning,0)/weekW.filter(w=>w.morning).length).toFixed(1):'-';
+
+  const cards=[
+    {icon:'✓',label:'每日计划',val:`${todoDone}/${weekTodos.length} 完成`,color:'#6b9b6b'},
+    {icon:'¥',label:'记账本',val:`支出¥${weekExp.toFixed(0)} · 收入¥${weekInc.toFixed(0)}`,color:'#ff375f'},
+    {icon:'A',label:'学习计划',val:`${studyMin} 分钟`,color:'#af52de'},
+    {icon:'H',label:'家务打卡',val:`${weekCheck.length} 次`,color:'#5ac8fa'},
+    {icon:'W',label:'减脂控糖',val:`奶茶甜品 ${weekSugar.length} 次 · 体重均${wAvg}kg`,color:'#5856d6'},
+  ];
+  let html='<div class="grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px">'+cards.map(c=>`
+    <div style="padding:14px;background:#f4f7f4;border-radius:12px">
+      <div style="font-size:12px;color:var(--text2)"><span style="font-size:16px;margin-right:4px">${c.icon}</span>${c.label}</div>
+      <div style="font-size:16px;font-weight:800;color:${c.color};margin-top:6px">${c.val}</div>
+    </div>`).join('')+'</div>';
+
+  const insights=[];
+  if(weekTodos.length>0){
+    const rate=Math.round(todoDone/weekTodos.length*100);
+    if(rate>=80)insights.push(`✨ 本周任务完成率 ${rate}%，执行力很棒，保持节奏！`);
+    else if(rate>=50)insights.push(`📊 本周任务完成率 ${rate}%，还有提升空间，建议把高优先级任务放在精力最好的时段。`);
+    else insights.push(`⚠️ 本周任务完成率仅 ${rate}%，建议精简待办，聚焦最重要的3件事。`);
+  }
+  if(weekExp>0){
+    const topCat={};weekMoney.filter(m=>m.type==='expense').forEach(m=>topCat[m.cat]=(topCat[m.cat]||0)+m.amount);
+    const top=Object.entries(topCat).sort((a,b)=>b[1]-a[1])[0];
+    if(top)insights.push(`💰 本周支出最大类别是「${top[0]}」¥${top[1].toFixed(0)}，可关注是否超预算。`);
+    if(weekInc-weekExp<0)insights.push(`📉 本周支出大于收入，注意控制消费。`);
+  }
+  const studyGoalTotal=Object.values(DB.studyGoals).reduce((a,b)=>a+b,0)*7;
+  if(studyMin>0){
+    if(studyGoalTotal>0&&studyMin>=studyGoalTotal*0.8)insights.push(`📚 本周学习 ${studyMin} 分钟，达到目标的 ${Math.round(studyMin/studyGoalTotal*100)}%，非常投入！`);
+    else insights.push(`📚 本周学习 ${studyMin} 分钟，建议保持每日学习的连贯性。`);
+  }else insights.push(`📚 本周还没有学习记录，建议从每天15分钟英语或逻辑开始养成习惯。`);
+  if(weekCheck.length>0){
+    const types={};weekCheck.forEach(c=>types[c.type]=(types[c.type]||0)+1);
+    insights.push(`🏠 本周家务打卡 ${weekCheck.length} 次：${Object.entries(types).map(([k,v])=>`${k}${v}次`).join('、')}。`);
+  }else insights.push(`🏠 本周未进行家务打卡，建议至少完成1次扫地拖地。`);
+  if(weekSugar.length>=5)insights.push(`🍰 本周奶茶甜品 ${weekSugar.length} 次，频率偏高，建议每周控制在3次以内。`);
+  else if(weekSugar.length>0)insights.push(`🍰 本周奶茶甜品 ${weekSugar.length} 次，控糖做得不错，继续保持。`);
+  else insights.push(`🍰 本周0奶茶甜品，控糖完美！`);
+  if(wAvg!=='-'){
+    const allM=weekW.map(w=>w.morning).filter(Boolean);
+    if(allM.length>=2){const diff=(allM[allM.length-1]-allM[0]).toFixed(1);insights.push(`⚖️ 本周体重变化 ${diff>=0?'+':''}${diff}kg，${diff<0?'下降趋势良好':diff>0?'略有上升，注意饮食':'保持稳定'}。`);}
+  }
+  insights.push(`💡 综合建议：人生管理贵在坚持，建议固定每天早晚各5分钟回顾和记录，形成数据闭环后再优化习惯。`);
+
+  html+=`<div style="background:linear-gradient(135deg,rgba(107,155,107,.08),rgba(184,212,176,.15));border-radius:14px;padding:16px"><div style="font-weight:800;margin-bottom:10px;font-size:15px;color:var(--text)">🤖 AI 洞察建议</div>${insights.map(i=>`<div style="padding:8px 0;font-size:13px;line-height:1.6;border-bottom:1px solid rgba(0,0,0,.05)">${i}</div>`).join('')}</div>`;
+  document.getElementById('weekContent').innerHTML=html;
+}
+
+/* ============ Backup ============ */
+function renderDataStats(){
+  const s=`当前数据：待办 ${DB.todos.length} 条 · 记账 ${DB.money.length} 条 · 学习 ${DB.study.length} 条 · 家务打卡 ${DB.checkins.length} 条 · 控糖 ${DB.sugar.length} 条 · 体重 ${DB.weights.length} 条`;
+  document.getElementById('dataStats').textContent=s;
+}
+function exportData(){
+  const data=JSON.stringify(DB,null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`life-mgmt-backup-${todayKey()}.json`;
+  a.click();
+}
+function importData(e){
+  const file=e.target.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(confirm('确认导入？将覆盖当前数据')){DB=d;save();renderDataStats();renderCurrent(document.querySelector('.page.active').id.replace('page-',''));alert('导入成功');}}catch(err){alert('文件格式错误');}};
+  r.readAsText(file);
+  e.target.value='';
+}
+function clearAll(){localStorage.removeItem(KEY);DB={todos:[],money:[],study:[],checkins:[],sugar:[],weights:[],studyGoals:{'逻辑':60,'数学':60,'写作':30,'英语':30}};save();renderDataStats();renderCurrent(document.querySelector('.page.active').id.replace('page-',''));document.getElementById('backupModal').classList.remove('show');}
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+/* ============ Init ============ */
+renderCatOptions();
+renderTodo();
+renderCalendar();
+
+/* ============ PWA Service Worker ============ */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      console.log('✓ Service Worker 已注册，支持离线使用');
+    }).catch(err=>console.warn('SW 注册失败:',err));
+  });
+}
+
+/* ============ iOS 添加到主屏幕引导 ============ */
+(function(){
+  const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone=window.navigator.standalone===true || window.matchMedia('(display-mode: standalone)').matches;
+  if(isIOS && !isStandalone && !sessionStorage.getItem('iosHintClosed')){
+    const hint=document.createElement('div');
+    hint.id='iosInstallHint';
+    hint.style.cssText='position:fixed;bottom:86px;left:12px;right:86px;background:rgba(0,0,0,.88);color:#fff;padding:12px 14px;border-radius:14px;font-size:12px;line-height:1.5;z-index:105;box-shadow:0 8px 32px rgba(0,0,0,.3);display:flex;gap:10px;align-items:flex-start';
+    hint.innerHTML='<div style="flex:1">📲 点 Safari 底部的<strong>分享</strong>按钮，选「<strong>添加到主屏幕</strong>」，即可像 App 一样全屏使用。</div><span style="cursor:pointer;font-size:20px;padding:0 4px" id="iosHintClose">×</span>';
+    document.body.appendChild(hint);
+    document.getElementById('iosHintClose').onclick=()=>{hint.remove();sessionStorage.setItem('iosHintClosed','1');};
+    setTimeout(()=>{if(hint && hint.parentNode) hint.style.opacity='0';},8000);
+    setTimeout(()=>{if(hint && hint.parentNode) hint.remove();},9000);
+  }
+})();
+</script>
+</body>
+</html>
